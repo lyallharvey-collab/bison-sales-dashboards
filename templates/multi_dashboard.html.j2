@@ -229,15 +229,10 @@
     justify-self: end; font-size: calc(3.7vh * var(--scale)); font-weight: 700; line-height: 1;
     font-variant-numeric: tabular-nums;
   }
-  /* Hover detail is a desktop thing: a dotted underline is the familiar "there's
-     more here" cue, and a segment lifts slightly under the pointer. Neither
-     shows on a kiosk, which has no pointer. */
+  /* Hover detail is a desktop thing. No underline on the hoverable figures and
+     names (Lyall: no dotted lines) — a segment just lifts slightly under the
+     pointer. Nothing shows on a kiosk, which has no pointer. */
   @media (hover: hover) {
-    :root:not([data-mode="kiosk"]) .act-points,
-    :root:not([data-mode="kiosk"]) .act-name.has-tip {
-      cursor: default; text-decoration: underline dotted rgba(0,0,0,0.35);
-      text-underline-offset: 0.18em; text-decoration-thickness: 2px;
-    }
     :root:not([data-mode="kiosk"]) .act-seg:hover { filter: brightness(1.1); }
   }
   .act-legend {
