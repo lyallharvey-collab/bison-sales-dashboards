@@ -428,12 +428,13 @@ Things that are load-bearing rather than cosmetic:
 - **One shared scale.** Bars are sized against the busiest rep in the period, so
   rows are comparable; reps are re-sorted by points on every render.
 - **Detail lives in hover cards, not captions** (desktop only; a kiosk has no
-  pointer). A rep's points total shows count × points per type; a call or visit
-  segment shows the Contacted Call split as a two-part bar. That split is why each
-  rep carries `contacted` counts as well as `counts` — a call scores 1 either way,
-  so the tick appears nowhere else. The legend shows the rule only where it isn't
-  1 point (`×5`, `×0`). Keep text to this level — show, don't tell: no helper
-  text, no instructions for hovering, labels of 1–3 words.
+  pointer). A rep's points total shows each type's points and share; a call or
+  visit segment shows the Contacted Call split as a two-part bar with counts and
+  shares. That split is why each rep carries `contacted` counts as well as
+  `counts` — a call scores 1 either way, so the tick appears nowhere else.
+  **Results, not workings**: figures and percentages only — no multipliers, no
+  "count × points", no scoring rule on the page (it lives in this README). Show,
+  don't tell: no helper text, no instructions for hovering, labels of 1–3 words.
 - **Refreshes every 5 minutes**, not 2: activity moves slowly, and year-to-date is
   the heaviest query the dashboards put on `mail.message`.
 - **UTC days**, like the rest of the project. During BST an activity marked done

@@ -245,11 +245,6 @@
   .act-legend .lg { display: flex; align-items: baseline; gap: 0.45vw; }
   .act-legend .sw { width: 1.3vh; height: 1.3vh; border-radius: 3px; align-self: center; flex: none; }
   .act-legend .lab { font-size: calc(1.6vh * var(--scale)); font-weight: 600; opacity: 0.65; white-space: nowrap; }
-  /* The scoring rule, as a badge, only where it isn't 1 point. */
-  .act-legend .x {
-    font-size: calc(1.3vh * var(--scale)); font-weight: 700; opacity: 0.75;
-    padding: 0 0.35vw; border-radius: 4px; background: rgba(0,0,0,0.07);
-  }
   .act-legend .pct { font-size: calc(2.1vh * var(--scale)); font-weight: 700; font-variant-numeric: tabular-nums; }
   .act-legend .val { font-size: calc(2.5vh * var(--scale)); font-weight: 700; font-variant-numeric: tabular-nums; }
   /* Team is the whole, the categories are the parts — same hairline as TOTAL
@@ -274,7 +269,6 @@
   .act-tip .sw { width: 1.1vh; height: 1.1vh; border-radius: 3px; }
   .act-tip .m { opacity: 0.55; text-align: right; }
   .act-tip .p { text-align: right; font-weight: 700; }
-  .act-tip .tot { border-top: 1px solid rgba(0,0,0,0.12); padding-top: 0.45vh; font-weight: 700; }
   .act-tip .split { display: flex; height: 1.2vh; border-radius: 3px; overflow: hidden; gap: 2px; margin-bottom: 0.8vh; }
 
   .panel-table .panel-body { padding: 0; overflow: auto; }
@@ -1041,24 +1035,23 @@ function swatch(color) {
   return s;
 }
 
-// Points total -> count × points for each type, then the total.
+const pctOf = (part, whole) => (whole ? Math.round((100 * part) / whole) : 0) + '%';
+
+// Points total -> each type's points and share. Results only: no multipliers,
+// no working, no total (it's the number being hovered).
 function pointsCard(r, cats) {
-  const box = el('div');
-  box.appendChild(el('div', 't', r.name));
   const g = el('div', 'g');
   cats.forEach((c) => {
-    const n = (r.counts || {})[c.key] || 0;
-    if (!n) return;
-    g.append(swatch(c.color), el('div', '', c.label),
-      el('div', 'm', fmtInt(n) + ' × ' + c.points), el('div', 'p', fmtInt(n * c.points)));
+    const pts = ((r.counts || {})[c.key] || 0) * c.points;
+    if (!pts) return;
+    g.append(swatch(c.color), el('div', '', c.label), el('div', 'p', fmtInt(pts)), el('div', 'm', pctOf(pts, r.points)));
   });
-  g.append(el('div', 'tot'), el('div', 'tot', 'Total'), el('div', 'tot m'), el('div', 'tot p', fmtInt(r.points)));
-  box.appendChild(g);
-  return box;
+  return g;
 }
 
 // A segment -> its count and, for calls and visits, the contacted split as a
-// two-part bar. Either visit segment shows the whole visits split.
+// two-part bar with each side's count and share. Either visit segment shows the
+// whole visits split.
 function segmentCard(r, c, cats) {
   const byKey = Object.fromEntries(cats.map((k) => [k.key, k]));
   const counts = r.counts || {};
@@ -1092,8 +1085,9 @@ function segmentCard(r, c, cats) {
     });
     box.appendChild(barEl);
     const g = el('div', 'g');
-    g.append(swatch(split.yesColor), el('div', '', 'Contacted'), el('div'), el('div', 'p', fmtInt(split.yes)));
-    g.append(swatch(split.noColor), el('div', '', 'Not contacted'), el('div'), el('div', 'p', fmtInt(split.no)));
+    const all = split.yes + split.no;
+    g.append(swatch(split.yesColor), el('div', '', 'Contacted'), el('div', 'p', fmtInt(split.yes)), el('div', 'm', pctOf(split.yes, all)));
+    g.append(swatch(split.noColor), el('div', '', 'Not contacted'), el('div', 'p', fmtInt(split.no)), el('div', 'm', pctOf(split.no, all)));
     box.appendChild(g);
   }
   return box;
@@ -1165,15 +1159,14 @@ function renderActivityBarsPanel(panel) {
     rowsHost.appendChild(row);
   });
 
-  // Legend: the colours, the rule where it isn't 1 point, and each type's share
-  // of the team's points (a 0-point type shows its count instead).
+  // Legend: the colours and each type's share of the team's points (a 0-point
+  // type shows its count instead). No scoring rule — results, not workings.
   legendHost.innerHTML = '';
   const teamPts = per.points || 0;
   cats.forEach((c) => {
     const n = (per.totals || {})[c.key] || 0;
     const item = el('div', 'lg');
     item.append(swatch(c.color), el('div', 'lab', c.label));
-    if (c.points !== 1) item.appendChild(el('div', 'x', '×' + c.points));
     item.appendChild(el('div', 'pct', c.points
       ? (teamPts ? Math.round((100 * n * c.points) / teamPts) + '%' : '–')
       : fmtInt(n)));
