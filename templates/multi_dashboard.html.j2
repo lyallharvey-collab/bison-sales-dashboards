@@ -35,7 +35,9 @@
   .page-header h1 { margin: 0; font-size: calc(3.2vh * var(--scale)); font-weight: 700; }
   .page-header .updated {
     margin-left: auto; font-size: calc(1.7vh * var(--scale)); opacity: 0.55; font-weight: 600;
+    display: flex; align-items: center; gap: 0.4vw; font-variant-numeric: tabular-nums;
   }
+  .page-header .updated svg { width: 1.1em; height: 1.1em; }
 
   .grid { flex: 1; min-height: 0; display: flex; gap: 1.6vw; padding: 0 2.4vw 2.2vh; }
   .col { display: flex; flex-direction: column; gap: 1.6vh; min-width: 0; min-height: 0; }
@@ -87,7 +89,6 @@
   .viewbar button[aria-pressed="true"] {
     background: var(--page-fg); color: #fff; border-color: var(--page-fg);
   }
-  .viewbar .hint { font-size: calc(1.4vh * var(--scale)); opacity: 0.55; margin-left: 0.6vw; }
 
   .panel-kpi .panel-body {
     display: flex; flex-direction: column; align-items: center; justify-content: center;
@@ -232,7 +233,8 @@
      more here" cue, and a segment lifts slightly under the pointer. Neither
      shows on a kiosk, which has no pointer. */
   @media (hover: hover) {
-    :root:not([data-mode="kiosk"]) .act-points {
+    :root:not([data-mode="kiosk"]) .act-points,
+    :root:not([data-mode="kiosk"]) .act-name.has-tip {
       cursor: default; text-decoration: underline dotted rgba(0,0,0,0.35);
       text-underline-offset: 0.18em; text-decoration-thickness: 2px;
     }
@@ -270,6 +272,8 @@
   .act-tip .m { opacity: 0.55; text-align: right; }
   .act-tip .p { text-align: right; font-weight: 700; }
   .act-tip .split { display: flex; height: 1.2vh; border-radius: 3px; overflow: hidden; gap: 2px; margin-bottom: 0.8vh; }
+  .act-tip .kv { display: grid; grid-template-columns: 1fr auto; column-gap: 1.2vw; row-gap: 0.45vh; }
+  .act-tip .kv .p { font-size: 1.15em; }
 
   .panel-table .panel-body { padding: 0; overflow: auto; }
   table.data-table { width: 100%; border-collapse: collapse; font-size: calc(1.8vh * var(--scale)); }
@@ -311,10 +315,10 @@
 </style>
 </head>
 <body>
-  <div id="stale-banner">Data feed hasn't refreshed recently — showing the last good data.</div>
+  <div id="stale-banner"></div>
   <div class="page-header">
     <h1>{{ data.title }}</h1>
-    <div class="updated" id="updated-at"></div>
+    <div class="updated"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span id="updated-at"></span></div>
     <button class="shot-btn" type="button" data-no-capture title="Screenshot" aria-label="Screenshot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/></svg></button>
   </div>
 
@@ -423,10 +427,6 @@ function renderViewbar() {
     b.addEventListener('click', () => setView(v));
     bar.appendChild(b);
   });
-  const hint = document.createElement('span');
-  hint.className = 'hint';
-  hint.textContent = DV.VIEW_HINTS[currentView] || '';
-  bar.appendChild(hint);
 }
 
 // --- Zoom control (independent of the single-chart dashboard's — own key,
@@ -836,14 +836,10 @@ function fmtMeterPeriod(panel) {
   return from.toLocaleDateString([], short) + ' – ' + to.toLocaleDateString([], short);
 }
 
-// States the measure, the window and the scale in words — the panel title alone
-// can't carry all three, and a tube with no stated limit is unreadable.
+// Just the date: the panel title names the measure and the target, and the
+// purple top edge of each tube marks the target.
 function meterCaption(panel) {
-  return [
-    (panel.measure_label || '') + ' vs ' + (panel.period_label || 'target'),
-    fmtMeterPeriod(panel),
-    'full tube = target',
-  ].filter(Boolean).join('  ·  ');
+  return fmtMeterPeriod(panel);
 }
 
 function buildMeterEl(m) {
@@ -888,12 +884,12 @@ function renderMeterGroupPanel(panel) {
     el.querySelector('.meter-value').textContent =
       fmtValueFor(panel.unit, panel.currency_symbol, m.actual);
     el.querySelector('.meter-pct').textContent = pct === null
-      ? 'no target set'
+      ? '–'
       : Math.round(pct * 100) + '% of ' + fmtCompactFor(panel.unit, panel.currency_symbol, m.target);
     // The status colour never travels alone: the cap band is always accompanied
     // by this labelled badge.
     el.querySelector('.meter-badge').textContent = over
-      ? '+' + Math.round((pct - 1) * 100) + '% over target'
+      ? '+' + Math.round((pct - 1) * 100) + '%'
       : '';
 
     // Capped at 100% so all the tubes share one scale and stay comparable.
@@ -1049,6 +1045,15 @@ function pointsCard(r, cats) {
   return g;
 }
 
+// Name -> the rep's orders and £ per point, figures only.
+function moneyCard(r) {
+  const money = (v) => fmtValueFor('currency', '£', v);
+  const kv = el('div', 'kv');
+  kv.append(el('div', '', 'Orders'), el('div', 'p', money(r.orders)));
+  kv.append(el('div', '', 'Per point'), el('div', 'p', r.per_point === null ? '–' : money(r.per_point)));
+  return kv;
+}
+
 // A segment -> its count and, for calls and visits, the contacted split as a
 // two-part bar with each side's count and share. Either visit segment shows the
 // whole visits split.
@@ -1116,7 +1121,14 @@ function renderActivityBarsPanel(panel) {
   reps.forEach((r) => {
     const counts = r.counts || {};
     const who = el('div', 'act-who');
-    who.appendChild(el('div', 'act-name', r.name));
+    const name = el('div', 'act-name', r.name);
+    // Orders and £ per point ride on the year-to-date period only, so the name
+    // is only hoverable there.
+    if (r.orders !== undefined && r.orders !== null) {
+      name.classList.add('has-tip');
+      bindTip(name, () => moneyCard(r));
+    }
+    who.appendChild(name);
     const sub = el('div', 'act-sub');
     sub.appendChild(el('span', '', fmtInt(r.activities) + (r.activities === 1 ? ' activity' : ' activities')));
     // A 0-point email takes no width on the bar, so the envelope shows how many
@@ -1211,7 +1223,7 @@ function applyPayload(payload) {
   renderViewbar();
   const stamp = new Date(payload.generated_at);
   document.getElementById('updated-at').textContent =
-    'Updated ' + stamp.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    stamp.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   lastGoodAt = Date.now();
   document.getElementById('stale-banner').style.display = 'none';
 }
@@ -1224,7 +1236,10 @@ async function refresh() {
   } catch (e) {
     console.error('dashboard refresh failed', e);
     if (Date.now() - lastGoodAt > REFRESH_MS * 4) {
-      document.getElementById('stale-banner').style.display = 'block';
+      const banner = document.getElementById('stale-banner');
+      banner.textContent = 'Not updating since '
+        + new Date(lastGoodAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      banner.style.display = 'block';
     }
   }
 }

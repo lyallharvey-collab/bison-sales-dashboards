@@ -44,7 +44,6 @@
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
   .header .right { margin-left: auto; display: flex; align-items: center; gap: 1.5vw; }
-  .header .progress { font-size: calc(2.4vh * var(--scale)); font-weight: 600; opacity: 0.6; white-space: nowrap; }
   .header .updated {
     display: flex; align-items: center; gap: 0.7vw;
     background: var(--header-bg); color: var(--header-fg);
@@ -117,9 +116,6 @@
     background: var(--fg); color: var(--bg);
     border-color: var(--fg);
   }
-  .viewbar .hint {
-    font-size: calc(1.5vh * var(--scale)); opacity: 0.55; margin-left: 0.6vw;
-  }
 
   /* Zoom control — deliberately understated (this is a wall display, not an
      app): a translucent pill in the corner that only asserts itself once
@@ -146,13 +142,12 @@
 </style>
 </head>
 <body>
-  <div id="stale-banner">Data feed hasn't refreshed recently — showing the last good data.</div>
+  <div id="stale-banner"></div>
   <div class="accent"></div>
   <div class="header">
     {% if data.logo_url %}<img src="{{ data.logo_url }}" alt="logo">{% endif %}
     <h1>{{ data.title }}</h1>
     <div class="right">
-      <div class="progress" id="progress"></div>
       <div class="updated"><span class="dot"></span><span id="updated-at"></span></div>
       <button class="shot-btn" type="button" data-no-capture title="Screenshot" aria-label="Screenshot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/></svg></button>
     </div>
@@ -218,10 +213,6 @@ function renderViewbar() {
     b.addEventListener('click', () => setView(v));
     bar.appendChild(b);
   });
-  const hint = document.createElement('span');
-  hint.className = 'hint';
-  hint.textContent = DV.VIEW_HINTS[currentView] || '';
-  bar.appendChild(hint);
 }
 
 // --- Zoom control: overall text/line scale, adjustable on the page and
@@ -333,7 +324,7 @@ function renderStats(payload) {
       // The number still to hit, kept as the small annotation.
       caption = 'of ' + fmtCompact(r.periodEndValue);
     } else if (!r.is_reference && r.pctOfTarget !== null) {
-      caption = Math.round(r.pctOfTarget * 100) + '% of pace';
+      caption = Math.round(r.pctOfTarget * 100) + '%';
     }
     const div = document.createElement('div');
     div.className = 'stat';
@@ -366,13 +357,6 @@ function fitStatValues() {
   if (fit < 1) row.style.setProperty('--value-fit', (fit * 0.97).toFixed(3));
 }
 window.addEventListener('resize', fitStatValues);
-
-function renderProgress(payload) {
-  const el = document.getElementById('progress');
-  const actuals = payload.series.filter(s => !isReference(s));
-  const idx = actuals.length ? Math.max(...actuals.map(lastFilled)) : payload.labels.length - 1;
-  el.textContent = idx >= 0 ? `Day ${idx + 1} of ${payload.labels.length}` : '';
-}
 
 // The marker has to be positioned in the coordinates of the series actually
 // DRAWN, which is the view-transformed payload — the cumulative and projection
@@ -588,7 +572,6 @@ function applyPayload(payload) {
   // Stat cards, progress and the today marker always describe the real
   // month-to-date figures, whichever view the chart is showing — the view
   // changes how the shape is drawn, not what the numbers are.
-  renderProgress(payload);
   renderStats(payload);
   renderChart(DV ? DV.applyView(payload, currentView) : payload);
   renderViewbar();
@@ -607,7 +590,10 @@ async function refresh() {
   } catch (e) {
     console.error('dashboard refresh failed', e);
     if (Date.now() - lastGoodAt > REFRESH_MS * 4) {
-      document.getElementById('stale-banner').style.display = 'block';
+      const banner = document.getElementById('stale-banner');
+      banner.textContent = 'Not updating since '
+        + new Date(lastGoodAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      banner.style.display = 'block';
     }
   }
 }

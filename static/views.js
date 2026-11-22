@@ -47,12 +47,6 @@
     variance: 'Vs target',
     projection: 'Projection',
   };
-  var VIEW_HINTS = {
-    cumulative: 'Running total against the target and breakeven pace',
-    daily: 'What each day actually contributed',
-    variance: 'How far ahead or behind target, day by day',
-    projection: 'Where the month lands at the current run rate',
-  };
 
   function readView(search, fallback) {
     var v = new URLSearchParams(search || '').get('view');
@@ -318,7 +312,6 @@
     readView: readView,
     VIEW_ORDER: VIEW_ORDER,
     VIEW_LABELS: VIEW_LABELS,
-    VIEW_HINTS: VIEW_HINTS,
     applyView: applyView,
     summarise: summarise,
     lastFilledIndex: lastFilledIndex,

@@ -24,17 +24,19 @@ from __future__ import annotations
 from datetime import date, timedelta
 
 from .odoo_client import OdooClient
+from .special_sources import NOT_A_CONTRACT_ORDER, PROFORMA_STAGE_ID
 
 # res.partner ids of the reps — the author_id on a done-activity message is the
-# user's partner. Verified against live Odoo on 18 Nov 2026. Jonathan Robins
+# user's partner — and user ids for the orders they're Salesperson on. Verified
+# against live Odoo on 18 and 22 Nov 2026. Jonathan Robins
 # (the old J column) is deliberately left off for now.
 REPS = [
-    {"key": "angus", "name": "Angus Bushnell", "partner_id": 132062},
-    {"key": "braden", "name": "Braden Carvell", "partner_id": 132063},
-    {"key": "roddy", "name": "Roddy Bushnell", "partner_id": 132068},
-    {"key": "simon", "name": "Simon Harvey", "partner_id": 132070},
-    {"key": "billy", "name": "Billy Hodgkinson", "partner_id": 134942},
-    {"key": "laurie", "name": "Laurie Jackson", "partner_id": 132751},
+    {"key": "angus", "name": "Angus Bushnell", "partner_id": 132062, "user_id": 27},
+    {"key": "braden", "name": "Braden Carvell", "partner_id": 132063, "user_id": 28},
+    {"key": "roddy", "name": "Roddy Bushnell", "partner_id": 132068, "user_id": 33},
+    {"key": "simon", "name": "Simon Harvey", "partner_id": 132070, "user_id": 35},
+    {"key": "billy", "name": "Billy Hodgkinson", "partner_id": 134942, "user_id": 55},
+    {"key": "laurie", "name": "Laurie Jackson", "partner_id": 132751, "user_id": 50},
 ]
 
 # mail.activity.type ids. Emails count as activities with 0 points (Lyall, Nov
@@ -51,6 +53,10 @@ CATEGORIES = [
     {"key": "showroom", "label": "Showroom", "points": 5, "color": "#1f7a70", "ink": "#ffffff"},
     {"key": "emails", "label": "Emails", "points": 0, "color": "#6b7079", "ink": "#ffffff"},
 ]
+
+# £ per point is year-to-date only (Lyall, Nov 2026): one machine order swings a
+# week or a month wildly, so shorter periods carry no orders at all.
+ORDERS_PERIODS = ["ytd"]
 
 PERIODS = [
     {"key": "week", "label": "This week"},
@@ -132,6 +138,40 @@ def assemble_activity(groups: list[dict]) -> dict:
     return {"reps": reps, "totals": totals, "points": points(totals), "activities": activities(totals)}
 
 
+def orders_by_user(client: OdooClient, day_from: date, day_to: date) -> dict[int, float]:
+    """The Sales Graph's Orders line split by Salesperson: confirmed non-contract
+    orders plus proformas, dated in the period. No subscription-invoicing leg."""
+    window = [
+        ["user_id", "in", [r["user_id"] for r in REPS]],
+        ["date_order", ">=", f"{day_from.isoformat()} 00:00:00"],
+        ["date_order", "<", f"{(day_to + timedelta(days=1)).isoformat()} 00:00:00"],
+    ]
+    confirmed = client.read_group(
+        "sale.order", window + [["state", "=", "sale"], *[list(t) for t in NOT_A_CONTRACT_ORDER]],
+        ["amount_untaxed"], ["user_id"], lazy=False,
+    )
+    proforma = client.read_group(
+        "sale.order",
+        window + [["state", "in", ["draft", "sent"]], ["machinary_stage_id", "=", PROFORMA_STAGE_ID]],
+        ["amount_untaxed"], ["user_id"], lazy=False,
+    )
+    out: dict[int, float] = {}
+    for g in confirmed + proforma:
+        uid = _m2o_id(g.get("user_id"))
+        if uid:
+            out[uid] = out.get(uid, 0.0) + (g.get("amount_untaxed") or 0.0)
+    return out
+
+
+def with_orders(period: dict, by_user: dict[int, float]) -> dict:
+    """Each rep's orders and £ per point; None when there are no points."""
+    user_of = {r["key"]: r["user_id"] for r in REPS}
+    for r in period["reps"]:
+        r["orders"] = round(by_user.get(user_of[r["key"]], 0.0), 2)
+        r["per_point"] = round(r["orders"] / r["points"], 2) if r["points"] else None
+    return period
+
+
 def activity_for_period(client: OdooClient, key: str, today: date) -> dict:
     day_from, day_to = period_bounds(key, today)
     groups = client.read_group(
@@ -139,8 +179,11 @@ def activity_for_period(client: OdooClient, key: str, today: date) -> dict:
         ["author_id", "mail_activity_type_id", "contacted_call"], lazy=False,
     )
     label = next(p["label"] for p in PERIODS if p["key"] == key)
-    return {"key": key, "label": label, "from": day_from.isoformat(), "to": day_to.isoformat(),
-            **assemble_activity(groups)}
+    period = {"key": key, "label": label, "from": day_from.isoformat(), "to": day_to.isoformat(),
+              **assemble_activity(groups)}
+    if key in ORDERS_PERIODS:
+        with_orders(period, orders_by_user(client, day_from, day_to))
+    return period
 
 
 def rep_activity(client: OdooClient, today: date) -> list[dict]:

@@ -432,6 +432,11 @@ Things that are load-bearing rather than cosmetic:
   visit segment shows the Contacted Call split as a two-part bar with counts and
   shares. That split is why each rep carries `contacted` counts as well as
   `counts` — a call scores 1 either way, so the tick appears nowhere else.
+  On **Year to date only**, a rep's name shows their orders and **£ per point** —
+  the Sales Graph's Orders line (confirmed non-contract orders plus proformas)
+  split by the order's Salesperson, divided by points. Shorter periods carry no
+  orders on purpose: one machine order swings a week or month wildly. Billy has
+  no orders credited to him in Odoo, so he reads £0.
   **Results, not workings**: figures and percentages only — no multipliers, no
   "count × points", no scoring rule on the page (it lives in this README). Show,
   don't tell: no helper text, no instructions for hovering, labels of 1–3 words.
