@@ -1,9 +1,10 @@
 /**
  * The Screenshot button on the desktop (non-kiosk) dashboards.
  *
- * One click renders the page as it stands — current view, period and zoom — to
- * a PNG, downloads it, and also puts it on the clipboard so it can be pasted
- * straight into Teams or an email.
+ * One click on the camera renders the page as it stands — current view, period
+ * and zoom — to a PNG, downloads it, and also puts it on the clipboard so it can
+ * be pasted straight into Teams or an email. The confirmation is one or two
+ * words; the file name already says what was captured.
  *
  * Shared by both templates, which place a `.shot-btn` in their header; this file
  * styles it and wires it up. Kiosk screens never show it: the CSS below hides it
@@ -28,11 +29,11 @@
 
   var CSS =
     '.shot-btn{font:inherit;font-size:calc(1.6vh * var(--scale,1));font-weight:600;' +
-    'display:inline-flex;align-items:center;gap:0.5vw;padding:0.6vh 1vw;cursor:pointer;' +
+    'display:inline-flex;align-items:center;justify-content:center;padding:0.6vh 0.8vw;cursor:pointer;' +
     'border-radius:999px;border:1px solid rgba(0,0,0,0.2);background:transparent;color:inherit;white-space:nowrap}' +
     '.shot-btn:hover{background:rgba(0,0,0,0.06)}' +
     '.shot-btn:disabled{opacity:0.55;cursor:progress}' +
-    '.shot-btn svg{width:1.15em;height:1.15em;flex:none}' +
+    '.shot-btn svg{width:1.4em;height:1.4em;flex:none}' +
     ':root[data-mode="kiosk"] .shot-btn{display:none}' +
     '.shot-toast{position:fixed;left:50%;bottom:3vh;transform:translateX(-50%);z-index:1001;' +
     'background:rgba(17,17,17,0.92);color:#fff;border-radius:999px;padding:1vh 1.6vw;' +
@@ -133,12 +134,12 @@
       .then(function (blob) {
         download(blob, name);
         return copy(blob).then(function (copied) {
-          toast(copied ? 'Saved ' + name + ' and copied to the clipboard' : 'Saved ' + name);
+          toast(copied ? 'Saved and copied' : 'Saved');
         });
       })
       .catch(function (e) {
         console.error('screenshot failed', e);
-        toast('Screenshot failed: ' + ((e && e.message) || e));
+        toast('Screenshot failed');
       })
       .then(function () { if (btn) btn.disabled = false; });
   }

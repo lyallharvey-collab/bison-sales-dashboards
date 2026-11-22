@@ -190,24 +190,28 @@
      period (one shared scale, or the rows stop being comparable); segments =
      each activity type's share of that rep's points. */
   .panel-activity-bars .panel-body { display: flex; flex-direction: column; }
-  .act-caption {
-    flex: none; font-size: calc(1.6vh * var(--scale)); font-weight: 600;
-    opacity: 0.6; padding: 0 0 0.6vh;
-  }
+  .panel-activity-bars .panel-header { display: flex; align-items: baseline; gap: 1vw; }
+  .act-range { margin-left: auto; font-size: calc(1.6vh * var(--scale)); font-weight: 600; opacity: 0.55; }
   .act-rows {
     flex: 1; min-height: 0; display: flex; flex-direction: column;
     justify-content: space-around; gap: 1vh; padding: 0.8vh 0;
   }
   .act-row {
     display: grid; align-items: center; column-gap: 1.4vw;
-    grid-template-columns: calc(13vw * var(--scale)) minmax(0, 1fr) calc(7.5vw * var(--scale));
+    grid-template-columns: calc(13vw * var(--scale)) minmax(0, 1fr) calc(6vw * var(--scale));
   }
   .act-who { min-width: 0; display: flex; flex-direction: column; }
   .act-name {
     font-size: calc(2.4vh * var(--scale)); font-weight: 700;
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
-  .act-sub { font-size: calc(1.5vh * var(--scale)); font-weight: 600; opacity: 0.6; white-space: nowrap; }
+  .act-sub {
+    display: flex; align-items: center; gap: 0.8vw; white-space: nowrap;
+    font-size: calc(1.5vh * var(--scale)); font-weight: 600; opacity: 0.6;
+    font-variant-numeric: tabular-nums;
+  }
+  .act-sub .mail { display: inline-flex; align-items: center; gap: 0.25vw; }
+  .act-sub svg { width: 1.2em; height: 1.2em; flex: none; }
   .act-track {
     height: calc(5.6vh * var(--scale)); display: flex; align-items: stretch;
     background: rgba(0,0,0,0.04); border-radius: 8px; overflow: hidden;
@@ -220,12 +224,20 @@
     font-size: calc(1.9vh * var(--scale)); font-weight: 700; font-variant-numeric: tabular-nums;
     overflow: hidden; white-space: nowrap;
   }
-  .act-points { display: flex; flex-direction: column; align-items: flex-end; }
-  .act-points .v {
-    font-size: calc(3.7vh * var(--scale)); font-weight: 700; line-height: 1;
+  .act-points {
+    justify-self: end; font-size: calc(3.7vh * var(--scale)); font-weight: 700; line-height: 1;
     font-variant-numeric: tabular-nums;
   }
-  .act-points .u { font-size: calc(1.4vh * var(--scale)); font-weight: 600; opacity: 0.6; }
+  /* Hover detail is a desktop thing: a dotted underline is the familiar "there's
+     more here" cue, and a segment lifts slightly under the pointer. Neither
+     shows on a kiosk, which has no pointer. */
+  @media (hover: hover) {
+    :root:not([data-mode="kiosk"]) .act-points {
+      cursor: default; text-decoration: underline dotted rgba(0,0,0,0.35);
+      text-underline-offset: 0.18em; text-decoration-thickness: 2px;
+    }
+    :root:not([data-mode="kiosk"]) .act-seg:hover { filter: brightness(1.1); }
+  }
   .act-legend {
     flex: none; display: flex; justify-content: center; align-items: baseline; flex-wrap: wrap;
     gap: 0.8vh 2vw; padding-top: 1.4vh; border-top: 1px solid rgba(0,0,0,0.08);
@@ -233,11 +245,37 @@
   .act-legend .lg { display: flex; align-items: baseline; gap: 0.45vw; }
   .act-legend .sw { width: 1.3vh; height: 1.3vh; border-radius: 3px; align-self: center; flex: none; }
   .act-legend .lab { font-size: calc(1.6vh * var(--scale)); font-weight: 600; opacity: 0.65; white-space: nowrap; }
+  /* The scoring rule, as a badge, only where it isn't 1 point. */
+  .act-legend .x {
+    font-size: calc(1.3vh * var(--scale)); font-weight: 700; opacity: 0.75;
+    padding: 0 0.35vw; border-radius: 4px; background: rgba(0,0,0,0.07);
+  }
+  .act-legend .pct { font-size: calc(2.1vh * var(--scale)); font-weight: 700; font-variant-numeric: tabular-nums; }
   .act-legend .val { font-size: calc(2.5vh * var(--scale)); font-weight: 700; font-variant-numeric: tabular-nums; }
-  .act-legend .pct { font-size: calc(1.5vh * var(--scale)); font-weight: 600; opacity: 0.55; }
   /* Team is the whole, the categories are the parts — same hairline as TOTAL
      on the meters. */
   .act-legend .lg.team { padding-left: 2vw; border-left: 1px solid rgba(0,0,0,0.14); }
+
+  /* Hover card: the points breakdown and the contacted split. */
+  .act-tip {
+    position: fixed; z-index: 1002; pointer-events: none; display: none;
+    background: #ffffff; color: #111111; border-radius: 10px;
+    box-shadow: 0 4px 18px rgba(0,0,0,0.18), 0 0 0 1px rgba(0,0,0,0.06);
+    padding: 1.1vh 0.9vw; font-size: calc(1.5vh * var(--scale)); font-weight: 600;
+    font-variant-numeric: tabular-nums; min-width: 12vw;
+  }
+  .act-tip.show { display: block; }
+  .act-tip .t { font-weight: 700; margin-bottom: 0.7vh; display: flex; justify-content: space-between; gap: 1vw; }
+  .act-tip .t .n { opacity: 0.6; }
+  .act-tip .g {
+    display: grid; grid-template-columns: auto 1fr auto auto; align-items: center;
+    column-gap: 0.6vw; row-gap: 0.45vh;
+  }
+  .act-tip .sw { width: 1.1vh; height: 1.1vh; border-radius: 3px; }
+  .act-tip .m { opacity: 0.55; text-align: right; }
+  .act-tip .p { text-align: right; font-weight: 700; }
+  .act-tip .tot { border-top: 1px solid rgba(0,0,0,0.12); padding-top: 0.45vh; font-weight: 700; }
+  .act-tip .split { display: flex; height: 1.2vh; border-radius: 3px; overflow: hidden; gap: 2px; margin-bottom: 0.8vh; }
 
   .panel-table .panel-body { padding: 0; overflow: auto; }
   table.data-table { width: 100%; border-collapse: collapse; font-size: calc(1.8vh * var(--scale)); }
@@ -283,7 +321,7 @@
   <div class="page-header">
     <h1>{{ data.title }}</h1>
     <div class="updated" id="updated-at"></div>
-    <button class="shot-btn" type="button" data-no-capture title="Download a PNG of this dashboard and copy it to the clipboard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/></svg>Screenshot</button>
+    <button class="shot-btn" type="button" data-no-capture title="Screenshot" aria-label="Screenshot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/></svg></button>
   </div>
 
   <div class="viewbar" id="viewbar"></div>
@@ -299,7 +337,7 @@
       {% for panel in col_panels %}
       <div class="panel panel-{{ panel.type.replace('_', '-') }}" data-panel-id="{{ panel.id }}"
            style="--panel-bg: {{ panel.theme.get('background', '#ffffff') }}; --panel-fg: {{ panel.theme.get('font_color', '#111111') }}; flex: {{ panel.flex }};">
-        {% if panel.type != 'kpi' %}<div class="panel-header">{{ panel.title }}</div>{% endif %}
+        {% if panel.type != 'kpi' %}<div class="panel-header">{{ panel.title }}{% if panel.type == 'activity_bars' %}<span class="act-range" id="act-range-{{ panel.id }}"></span>{% endif %}</div>{% endif %}
         <div class="panel-body">
           {% if panel.type == 'line_chart' %}
             <div class="chart-holder"><canvas id="chart-{{ panel.id }}"></canvas></div>
@@ -316,7 +354,6 @@
           {% elif panel.type == 'activity_bars' %}
             {# Rows and legend are built in JS from the payload, like the
                meters, so the shell doesn't need to know who the reps are. #}
-            <div class="act-caption" id="act-caption-{{ panel.id }}"></div>
             <div class="act-rows" id="act-rows-{{ panel.id }}"></div>
             <div class="act-legend" id="act-legend-{{ panel.id }}"></div>
           {% elif panel.type == 'table' %}
@@ -941,10 +978,6 @@ function renderPeriodbar(bar, panel) {
     b.addEventListener('click', () => setPeriod(p.key, panel));
     bar.appendChild(b);
   });
-  const hint = document.createElement('span');
-  hint.className = 'hint';
-  hint.textContent = 'Hover a segment for its counts';
-  bar.appendChild(hint);
 }
 
 function fmtPeriodRange(p) {
@@ -957,19 +990,126 @@ function fmtPeriodRange(p) {
 
 const fmtInt = (n) => Math.round(n || 0).toLocaleString('en-GB');
 
+// Small DOM helper for the rows and hover cards: text always goes in as text.
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+
+const MAIL_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" '
+  + 'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+  + '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>';
+
+// One floating card for the whole page, following the pointer. Left out of
+// screenshots, and never wired up on a kiosk, which has no pointer.
+let actTip = null;
+function tipEl() {
+  if (!actTip) {
+    actTip = el('div', 'act-tip');
+    actTip.setAttribute('data-no-capture', '');
+    actTip.setAttribute('role', 'tooltip');
+    document.body.appendChild(actTip);
+  }
+  return actTip;
+}
+function placeTip(ev) {
+  const t = tipEl();
+  const pad = 14;
+  let x = ev.clientX + pad;
+  let y = ev.clientY + pad;
+  if (x + t.offsetWidth > innerWidth - 8) x = ev.clientX - t.offsetWidth - pad;
+  if (y + t.offsetHeight > innerHeight - 8) y = ev.clientY - t.offsetHeight - pad;
+  t.style.left = Math.max(8, x) + 'px';
+  t.style.top = Math.max(8, y) + 'px';
+}
+function bindTip(target, build) {
+  if (MODE === 'kiosk') return;
+  target.addEventListener('mouseenter', (ev) => {
+    const t = tipEl();
+    t.replaceChildren(build());
+    t.classList.add('show');
+    placeTip(ev);
+  });
+  target.addEventListener('mousemove', placeTip);
+  target.addEventListener('mouseleave', () => tipEl().classList.remove('show'));
+}
+function swatch(color) {
+  const s = el('div', 'sw');
+  s.style.background = color;
+  return s;
+}
+
+// Points total -> count × points for each type, then the total.
+function pointsCard(r, cats) {
+  const box = el('div');
+  box.appendChild(el('div', 't', r.name));
+  const g = el('div', 'g');
+  cats.forEach((c) => {
+    const n = (r.counts || {})[c.key] || 0;
+    if (!n) return;
+    g.append(swatch(c.color), el('div', '', c.label),
+      el('div', 'm', fmtInt(n) + ' × ' + c.points), el('div', 'p', fmtInt(n * c.points)));
+  });
+  g.append(el('div', 'tot'), el('div', 'tot', 'Total'), el('div', 'tot m'), el('div', 'tot p', fmtInt(r.points)));
+  box.appendChild(g);
+  return box;
+}
+
+// A segment -> its count and, for calls and visits, the contacted split as a
+// two-part bar. Either visit segment shows the whole visits split.
+function segmentCard(r, c, cats) {
+  const byKey = Object.fromEntries(cats.map((k) => [k.key, k]));
+  const counts = r.counts || {};
+  let label = c.label;
+  let total = counts[c.key] || 0;
+  let split = null;
+  if (c.key === 'visits_contacted' || c.key === 'visits_not_contacted') {
+    label = 'Visits';
+    split = {
+      yes: counts.visits_contacted || 0, no: counts.visits_not_contacted || 0,
+      yesColor: byKey.visits_contacted.color, noColor: byKey.visits_not_contacted.color,
+    };
+    total = split.yes + split.no;
+  } else if (c.key === 'calls_out' || c.key === 'calls_in') {
+    const yes = (r.contacted || {})[c.key] || 0;
+    split = { yes, no: total - yes, yesColor: c.color, noColor: withAlpha(c.color, 0.35) };
+  }
+
+  const box = el('div');
+  const head = el('div', 't');
+  head.append(el('span', '', label), el('span', 'n', fmtInt(total)));
+  box.appendChild(head);
+  if (split) {
+    const barEl = el('div', 'split');
+    [[split.yes, split.yesColor], [split.no, split.noColor]].forEach(([n, color]) => {
+      if (!n) return;
+      const part = el('div');
+      part.style.flex = n + ' 1 0';
+      part.style.background = color;
+      barEl.appendChild(part);
+    });
+    box.appendChild(barEl);
+    const g = el('div', 'g');
+    g.append(swatch(split.yesColor), el('div', '', 'Contacted'), el('div'), el('div', 'p', fmtInt(split.yes)));
+    g.append(swatch(split.noColor), el('div', '', 'Not contacted'), el('div'), el('div', 'p', fmtInt(split.no)));
+    box.appendChild(g);
+  }
+  return box;
+}
+
 function renderActivityBarsPanel(panel) {
   const rowsHost = document.getElementById('act-rows-' + panel.id);
   const legendHost = document.getElementById('act-legend-' + panel.id);
-  const caption = document.getElementById('act-caption-' + panel.id);
+  const range = document.getElementById('act-range-' + panel.id);
   if (!rowsHost || !legendHost) return;
   const cats = panel.categories || [];
   const per = activePeriod(panel);
   if (!per) return;
-
-  // States the window and the scoring in words: a bar of "points" means
-  // nothing without the rule that made them.
-  const rule = cats.map((c) => c.label + ' ' + c.points).join(' · ');
-  if (caption) caption.textContent = per.label + ', ' + fmtPeriodRange(per) + '  ·  points: ' + rule;
+  // The dates rather than the period's name: the pressed button names it on a
+  // desk, and a kiosk has no buttons.
+  if (range) range.textContent = fmtPeriodRange(per);
 
   const reps = (per.reps || []).slice()
     .sort((a, b) => (b.points - a.points) || a.name.localeCompare(b.name));
@@ -978,60 +1118,69 @@ function renderActivityBarsPanel(panel) {
   // Rebuilt wholesale on each render. Six rows of divs is nothing, and it means
   // a re-sort when the ranking changes can never leave a row behind.
   rowsHost.innerHTML = '';
+  if (actTip) actTip.classList.remove('show');
   reps.forEach((r) => {
-    const row = document.createElement('div');
-    row.className = 'act-row';
-    row.innerHTML =
-      '<div class="act-who"><div class="act-name"></div><div class="act-sub"></div></div>' +
-      '<div class="act-track"><div class="act-bar"></div></div>' +
-      '<div class="act-points"><div class="v"></div><div class="u">points</div></div>';
-    row.querySelector('.act-name').textContent = r.name;
-    row.querySelector('.act-sub').textContent =
-      fmtInt(r.activities) + (r.activities === 1 ? ' activity' : ' activities');
-    row.querySelector('.act-points .v').textContent = fmtInt(r.points);
+    const counts = r.counts || {};
+    const who = el('div', 'act-who');
+    who.appendChild(el('div', 'act-name', r.name));
+    const sub = el('div', 'act-sub');
+    sub.appendChild(el('span', '', fmtInt(r.activities) + (r.activities === 1 ? ' activity' : ' activities')));
+    // A 0-point email takes no width on the bar, so the envelope shows how many
+    // of the activities were emails.
+    cats.filter((c) => !c.points && counts[c.key]).forEach((c) => {
+      const m = el('span', 'mail');
+      m.innerHTML = MAIL_ICON;
+      m.appendChild(document.createTextNode(fmtInt(counts[c.key])));
+      m.title = c.label;
+      m.setAttribute('aria-label', fmtInt(counts[c.key]) + ' ' + c.label.toLowerCase());
+      sub.appendChild(m);
+    });
+    who.appendChild(sub);
 
-    const bar = row.querySelector('.act-bar');
+    const track = el('div', 'act-track');
+    const bar = el('div', 'act-bar');
     bar.style.width = (max > 0 ? (100 * r.points) / max : 0) + '%';
     cats.forEach((c) => {
-      const n = (r.counts || {})[c.key] || 0;
-      if (!n) return;
+      const n = counts[c.key] || 0;
+      if (!n || !c.points) return;
       const pts = n * c.points;
-      const share = r.points ? pts / r.points : 0;
-      const seg = document.createElement('div');
-      seg.className = 'act-seg';
+      const seg = el('div', 'act-seg');
       // flex-grow in points, so the 2px gaps come out of every segment
       // proportionally instead of squeezing the last one.
       seg.style.flex = pts + ' 1 0';
       seg.style.background = c.color;
       seg.style.color = c.ink;
-      // Only label a segment wide enough to hold its number; the rest still
-      // carry it in the tooltip and in the legend totals.
-      if (max > 0 && pts / max >= 0.06) seg.textContent = Math.round(share * 100) + '%';
-      seg.title = c.label + ': ' + fmtInt(n) + (c.points !== 1 ? ' × ' + c.points + ' = ' + fmtInt(pts) + ' points' : '')
-        + ' (' + Math.round(share * 100) + '% of ' + r.name.split(' ')[0] + '’s points)';
+      // Only label a segment wide enough to hold its number.
+      if (max > 0 && pts / max >= 0.06) seg.textContent = Math.round((100 * pts) / r.points) + '%';
+      bindTip(seg, () => segmentCard(r, c, cats));
       bar.appendChild(seg);
     });
+    track.appendChild(bar);
+
+    const total = el('div', 'act-points', fmtInt(r.points));
+    bindTip(total, () => pointsCard(r, cats));
+
+    const row = el('div', 'act-row');
+    row.append(who, track, total);
     rowsHost.appendChild(row);
   });
 
-  // Legend doubles as the team's split for the period.
+  // Legend: the colours, the rule where it isn't 1 point, and each type's share
+  // of the team's points (a 0-point type shows its count instead).
   legendHost.innerHTML = '';
   const teamPts = per.points || 0;
   cats.forEach((c) => {
-    const pts = ((per.totals || {})[c.key] || 0) * c.points;
-    const item = document.createElement('div');
-    item.className = 'lg';
-    item.innerHTML = '<div class="sw"></div><div class="lab"></div><div class="val"></div><div class="pct"></div>';
-    item.querySelector('.sw').style.background = c.color;
-    item.querySelector('.lab').textContent = c.label;
-    item.querySelector('.val').textContent = fmtInt(pts);
-    item.querySelector('.pct').textContent = teamPts ? Math.round((100 * pts) / teamPts) + '%' : '';
+    const n = (per.totals || {})[c.key] || 0;
+    const item = el('div', 'lg');
+    item.append(swatch(c.color), el('div', 'lab', c.label));
+    if (c.points !== 1) item.appendChild(el('div', 'x', '×' + c.points));
+    item.appendChild(el('div', 'pct', c.points
+      ? (teamPts ? Math.round((100 * n * c.points) / teamPts) + '%' : '–')
+      : fmtInt(n)));
     legendHost.appendChild(item);
   });
-  const team = document.createElement('div');
-  team.className = 'lg team';
-  team.innerHTML = '<div class="lab">Team</div><div class="val"></div><div class="pct">points</div>';
-  team.querySelector('.val').textContent = fmtInt(teamPts);
+  const team = el('div', 'lg team');
+  team.append(el('div', 'lab', 'Team'), el('div', 'val', fmtInt(teamPts)));
   legendHost.appendChild(team);
 }
 

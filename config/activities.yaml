@@ -16,7 +16,7 @@ refresh_seconds: 300
 panels:
   - id: rep_activity
     type: activity_bars
-    title: "Points by activity type"
+    title: "Points"
     col: left
     flex: 1
     # The period the page opens on: week | last_week | month | ytd. Every

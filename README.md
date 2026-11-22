@@ -403,7 +403,9 @@ each activity type.
 **Points** (Lyall's rule, the same one used to backfill the old spreadsheet from
 Odoo in `../activity-tracker/`): a call in or out is 1, contacted or not; a visit
 (Appointment or Site Demo) is 1, or 5 if **Contacted Call** is ticked; a showroom
-visit is 5. Email, Action and Online Meeting score nothing, as on the old sheet.
+visit is 5. An **email** counts as an activity but scores 0 points, so it shows in
+each rep's activity count and the legend but takes no width on the bar. Action and
+Online Meeting aren't counted at all.
 
 **Where the numbers come from.** Marking an activity done in Odoo deletes the
 `mail.activity` and leaves a chatter `mail.message` carrying
@@ -425,6 +427,13 @@ Things that are load-bearing rather than cosmetic:
   reloads; without one it opens on the config's `period`.
 - **One shared scale.** Bars are sized against the busiest rep in the period, so
   rows are comparable; reps are re-sorted by points on every render.
+- **Detail lives in hover cards, not captions** (desktop only; a kiosk has no
+  pointer). A rep's points total shows count × points per type; a call or visit
+  segment shows the Contacted Call split as a two-part bar. That split is why each
+  rep carries `contacted` counts as well as `counts` — a call scores 1 either way,
+  so the tick appears nowhere else. The legend shows the rule only where it isn't
+  1 point (`×5`, `×0`). Keep text to this level — show, don't tell: no helper
+  text, no instructions for hovering, labels of 1–3 words.
 - **Refreshes every 5 minutes**, not 2: activity moves slowly, and year-to-date is
   the heaviest query the dashboards put on `mail.message`.
 - **UTC days**, like the rest of the project. During BST an activity marked done
@@ -508,7 +517,7 @@ Any smart-TV/kiosk browser: open the Pages URL and leave the tab open.
 
 ### Screenshot button (desktop only)
 
-Every page has a **Screenshot** button in its header outside kiosk mode
+Every page has a camera button in its header outside kiosk mode
 (`static/screenshot.js`, shared by both templates). It renders the page as it
 stands — current view, period and zoom — to a PNG at 2x, downloads it as e.g.
 `Rep Activity - Last week - 2026-11-22 1430.png`, and also copies it to the

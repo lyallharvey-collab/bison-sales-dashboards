@@ -76,9 +76,12 @@
     margin-left: auto; font-size: calc(2vh * var(--scale)); font-weight: 600;
     opacity: 0.6; white-space: nowrap;
   }
+  /* --value-fit is set by fitStatValues(): 1 normally, less when the longest
+     figure would spill out of its card (Orders passed £1,000,000 in Nov 2026 and
+     ran into the Invoiced card). Shared by all four, so they stay one size. */
   .stat .value {
-    font-size: calc(7.6vh * var(--scale)); font-weight: 700; line-height: 1.05;
-    letter-spacing: -0.02em; font-variant-numeric: tabular-nums;
+    font-size: calc(7.6vh * var(--scale) * var(--value-fit, 1)); font-weight: 700; line-height: 1.05;
+    letter-spacing: -0.02em; font-variant-numeric: tabular-nums; white-space: nowrap;
   }
 
   .chart-wrap { flex: 1; min-height: 0; padding: 0 3.3vw 4vh; }
@@ -151,7 +154,7 @@
     <div class="right">
       <div class="progress" id="progress"></div>
       <div class="updated"><span class="dot"></span><span id="updated-at"></span></div>
-      <button class="shot-btn" type="button" data-no-capture title="Download a PNG of this dashboard and copy it to the clipboard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/></svg>Screenshot</button>
+      <button class="shot-btn" type="button" data-no-capture title="Screenshot" aria-label="Screenshot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/></svg></button>
     </div>
   </div>
   <div class="stats" id="stats-row"></div>
@@ -234,6 +237,8 @@ function setScale(next) {
   document.getElementById('zoom-out').disabled = scale <= SCALE_MIN;
   document.getElementById('zoom-in').disabled = scale >= SCALE_MAX;
   localStorage.setItem('dashboardScale', String(scale));
+  // Zooming grows the figures but not the cards, so re-fit them.
+  fitStatValues();
   // Text (CSS vh + var(--scale)) updates immediately via the stylesheet;
   // the chart's own font/line sizes are plain JS numbers, so rebuild it.
   if (chart && lastPayload) { chart.destroy(); chart = null; renderChart(lastPayload); }
@@ -341,7 +346,26 @@ function renderStats(payload) {
     div.querySelector('.value').textContent = fmtValue(r.value);
     row.appendChild(div);
   });
+  fitStatValues();
 }
+
+// Shrink the stat figures together until the widest fits its card. Measured
+// synchronously (layout is forced by reading scrollWidth), never in a
+// requestAnimationFrame callback, which does not run in a hidden tab — see the
+// meter notes in the multi-panel template. One factor for all four so a big
+// Orders figure doesn't end up in a smaller font than the others.
+function fitStatValues() {
+  const row = document.getElementById('stats-row');
+  if (!row) return;
+  row.style.setProperty('--value-fit', '1');
+  let fit = 1;
+  row.querySelectorAll('.value').forEach((v) => {
+    if (v.clientWidth > 0 && v.scrollWidth > v.clientWidth) fit = Math.min(fit, v.clientWidth / v.scrollWidth);
+  });
+  // A hair under the exact ratio, so rounding can't leave a pixel of overlap.
+  if (fit < 1) row.style.setProperty('--value-fit', (fit * 0.97).toFixed(3));
+}
+window.addEventListener('resize', fitStatValues);
 
 function renderProgress(payload) {
   const el = document.getElementById('progress');

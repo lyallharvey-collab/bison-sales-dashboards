@@ -9,6 +9,7 @@ spreadsheet from Odoo in ../activity-tracker/):
   call, in or out, contacted or not   1
   visit (Appointment / Site Demo):    1 if not contacted, 5 if contacted
   showroom visit                      5
+  email                               0 — counted as an activity, no points
 
 A visit logged without the Contacted Call tick scores 1 even for reps who
 rarely use the tick (Roddy). That was decided, not overlooked.
@@ -36,9 +37,10 @@ REPS = [
     {"key": "laurie", "name": "Laurie Jackson", "partner_id": 132751},
 ]
 
-# mail.activity.type ids. Online Meeting, Email and Action are not counted.
-CALL_OUT, CALL_IN, APPOINTMENT, SITE_DEMO, SHOWROOM = 17, 2, 3, 32, 18
-ACTIVITY_TYPE_IDS = [CALL_OUT, CALL_IN, APPOINTMENT, SITE_DEMO, SHOWROOM]
+# mail.activity.type ids. Emails count as activities with 0 points (Lyall, Nov
+# 2026); Online Meeting and Action are not counted at all.
+CALL_OUT, CALL_IN, APPOINTMENT, SITE_DEMO, SHOWROOM, EMAIL = 17, 2, 3, 32, 18, 1
+ACTIVITY_TYPE_IDS = [CALL_OUT, CALL_IN, APPOINTMENT, SITE_DEMO, SHOWROOM, EMAIL]
 
 # Drawn in this order. See lib/activitySources.js for the colour reasoning.
 CATEGORIES = [
@@ -47,6 +49,7 @@ CATEGORIES = [
     {"key": "visits_contacted", "label": "Visits, contacted", "points": 5, "color": "#a6520b", "ink": "#ffffff"},
     {"key": "visits_not_contacted", "label": "Visits, not contacted", "points": 1, "color": "#f2c38f", "ink": "#5a2e05"},
     {"key": "showroom", "label": "Showroom", "points": 5, "color": "#1f7a70", "ink": "#ffffff"},
+    {"key": "emails", "label": "Emails", "points": 0, "color": "#6b7079", "ink": "#ffffff"},
 ]
 
 PERIODS = [
@@ -66,6 +69,8 @@ def category_of(type_id: int | None, contacted: bool) -> str | None:
         return "visits_contacted" if contacted else "visits_not_contacted"
     if type_id == SHOWROOM:
         return "showroom"
+    if type_id == EMAIL:
+        return "emails"
     return None
 
 
@@ -101,11 +106,15 @@ def _m2o_id(v):
 def assemble_activity(groups: list[dict]) -> dict:
     by_partner = {r["partner_id"]: r for r in REPS}
     counts = {r["key"]: {c["key"]: 0 for c in CATEGORIES} for r in REPS}
+    # How many of each category had the Contacted Call tick — the page's hover split.
+    contacted = {r["key"]: {c["key"]: 0 for c in CATEGORIES} for r in REPS}
     for g in groups:
         rep = by_partner.get(_m2o_id(g.get("author_id")))
         cat = category_of(_m2o_id(g.get("mail_activity_type_id")), bool(g.get("contacted_call")))
         if rep and cat:
             counts[rep["key"]][cat] += g.get("__count", 0)
+            if g.get("contacted_call"):
+                contacted[rep["key"]][cat] += g.get("__count", 0)
 
     def points(c):
         return sum(c[k["key"]] * k["points"] for k in CATEGORIES)
@@ -115,6 +124,7 @@ def assemble_activity(groups: list[dict]) -> dict:
 
     reps = [
         {"key": r["key"], "name": r["name"], "counts": counts[r["key"]],
+         "contacted": contacted[r["key"]],
          "points": points(counts[r["key"]]), "activities": activities(counts[r["key"]])}
         for r in REPS
     ]
