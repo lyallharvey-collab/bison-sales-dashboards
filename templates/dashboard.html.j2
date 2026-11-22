@@ -8,6 +8,8 @@
 <!-- View derivations + kiosk/desktop mode. Shared by both dashboards and
      unit-tested in lib/views.test.mjs. -->
 <script src="/static/views.js"></script>
+<!-- Desktop-only Screenshot button; hidden in kiosk mode. -->
+<script src="/static/screenshot.js"></script>
 <style>
   :root {
     --bg: {{ theme.get('background', '#ffffff') }};
@@ -149,13 +151,14 @@
     <div class="right">
       <div class="progress" id="progress"></div>
       <div class="updated"><span class="dot"></span><span id="updated-at"></span></div>
+      <button class="shot-btn" type="button" data-no-capture title="Download a PNG of this dashboard and copy it to the clipboard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/></svg>Screenshot</button>
     </div>
   </div>
   <div class="stats" id="stats-row"></div>
   <div class="viewbar" id="viewbar"></div>
   <div class="chart-wrap"><div class="chart-inner"><canvas id="chart"></canvas></div></div>
 
-  <div class="zoom-ctl" id="zoom-ctl">
+  <div class="zoom-ctl" id="zoom-ctl" data-no-capture>
     <button id="zoom-out" aria-label="Zoom out" type="button">&minus;</button>
     <span id="zoom-level">100%</span>
     <button id="zoom-in" aria-label="Zoom in" type="button">&plus;</button>

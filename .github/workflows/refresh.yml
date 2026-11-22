@@ -19,6 +19,7 @@ on:
       - "scripts/**"
       - "functions/**"
       - "lib/**"
+      - "static/**"
       - ".github/workflows/refresh.yml"
   workflow_dispatch: {}   # trigger a redeploy manually from the Actions tab
 

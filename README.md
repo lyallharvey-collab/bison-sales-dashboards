@@ -506,6 +506,21 @@ Any smart-TV/kiosk browser: open the Pages URL and leave the tab open.
   interval) a red banner appears so you know it's showing old numbers rather
   than silently going wrong.
 
+### Screenshot button (desktop only)
+
+Every page has a **Screenshot** button in its header outside kiosk mode
+(`static/screenshot.js`, shared by both templates). It renders the page as it
+stands — current view, period and zoom — to a PNG at 2x, downloads it as e.g.
+`Rep Activity - Last week - 2026-11-22 1430.png`, and also copies it to the
+clipboard where the browser allows. Elements marked `data-no-capture` (the button,
+the zoom control) are left out; the stale-data banner deliberately is not.
+
+- **Kiosk screens never load it.** The button is hidden under `data-mode="kiosk"`
+  and the capture library is fetched from jsDelivr only on the first click.
+- **It is html2canvas-pro, not html2canvas.** The browser reports the Sales
+  Graph's `color-mix()` borders as `color(srgb …)`, which html2canvas 1.4.1 can't
+  parse, so the whole capture failed. -pro is a drop-in that can.
+
 ## Phase 2 (not built): Dashboard Ninja JSON → config, via MCP
 
 Feasible, with a caveat. A tool like `translate_dashboard_ninja_export(json)`
