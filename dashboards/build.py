@@ -49,8 +49,37 @@ def _fold_weekends_into_prior_business_day(
     return pd.Series(out).sort_index()
 
 
+def _fold_after(daily: pd.Series, last_day: date) -> pd.Series:
+    """Anything dated after the chart's last day folds onto that day rather than
+    vanishing. Mirrors lib/dataSources.js's foldAfterInto."""
+    if daily.empty:
+        return daily
+    last_ts = pd.Timestamp(last_day)
+    out: dict = {}
+    for ts, val in daily.items():
+        ts = min(ts, last_ts)
+        out[ts] = out.get(ts, 0.0) + val
+    return pd.Series(out).sort_index()
+
+
+def _trading_month_end(client: OdooClient, month_start: date, month_end: date) -> date:
+    """The last date with a target row this month, or the calendar month-end if
+    there is none. The trading year closes before Christmas (December 2026's
+    targets stop on 24 Dec), and a calendar axis drew Target and Breakeven flat
+    across the shutdown. Mirrors lib/dataSources.js's tradingMonthEnd."""
+    rows = client.search_read(
+        "x_daily_sales_targets",
+        [["x_studio_date", ">=", month_start.isoformat()], ["x_studio_date", "<=", month_end.isoformat()]],
+        fields=["x_studio_date"], limit=1, order="x_studio_date desc",
+    )
+    if not rows or not rows[0].get("x_studio_date"):
+        return month_end
+    return min(date.fromisoformat(str(rows[0]["x_studio_date"])[:10]), month_end)
+
+
 def _daily_for_series(
-    client: OdooClient, s: SeriesConfig, month_start: date, month_end: date, today: date, day_to: date
+    client: OdooClient, s: SeriesConfig, month_start: date, month_end: date, today: date, day_to: date,
+    last_day: date,
 ) -> pd.Series:
     if s.source == "read_group":
         if not (s.model and s.date_field and s.measure):
@@ -61,24 +90,27 @@ def _daily_for_series(
         daily = daily[daily.index <= pd.Timestamp(day_to)]
     else:
         raise ValueError(f"series '{s.key}': unknown source '{s.source}'")
-    # month_start lets the fold detect a weekend that would roll out of the month.
-    return _fold_weekends_into_prior_business_day(daily, month_start)
+    # month_start lets the fold detect a weekend that would roll out of the month;
+    # anything after the trading month's last day lands on that day.
+    return _fold_after(_fold_weekends_into_prior_business_day(daily, month_start), last_day)
 
 
 def build_dashboard(cfg: DashboardConfig, today: date | None = None) -> dict:
     client = get_client()
     today = today or date.today()
     month_start, month_end = _month_bounds(today)
-    x_axis = [ts.date() for ts in pd.bdate_range(month_start, month_end)]
+    # The axis stops where the month's targets stop (24 Dec in December).
+    last_day = _trading_month_end(client, month_start, month_end)
+    x_axis = [ts.date() for ts in pd.bdate_range(month_start, last_day)]
 
     series_out = []
     latest = {}
     for s in cfg.series:
-        day_to = month_end if s.extend_to_month_end else min(today, month_end)
-        daily = _daily_for_series(client, s, month_start, month_end, today, day_to)
+        day_to = last_day if s.extend_to_month_end else min(today, month_end)
+        daily = _daily_for_series(client, s, month_start, month_end, today, day_to, last_day)
 
         if s.cumulative:
-            full_range = pd.bdate_range(month_start, day_to)
+            full_range = pd.bdate_range(month_start, min(day_to, last_day))
             series_values = daily.reindex(full_range, fill_value=0.0).cumsum()
         else:
             series_values = daily

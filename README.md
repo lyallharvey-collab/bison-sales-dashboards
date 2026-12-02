@@ -567,6 +567,22 @@ version; the config maps them as:
 | `sale_subscription` (table of contract `code`s) | **legacy table, do not use** — see below. Subscriptions are now `sale.order` records with `is_subscription = True`; matched to invoices via `account.move.invoice_origin` |
 | `machinary_stage_id = 2` (Proforma) | confirmed live: stage id 2 = "PROFORMA" |
 
+### The month ends on its last target day (Dec 2026)
+
+The daily chart's axis runs from the 1st to the **last date with a row in
+`x_daily_sales_targets`** that month, not to the calendar month-end. Bison's
+trading year closes before Christmas: December 2026's targets stop on Thu 24 Dec
+(as December 2025's did), and with a calendar axis Target and Breakeven drew a
+flat line across the shutdown to the 31st. Ordinary months, whose targets run to
+their last weekday, are unaffected; a month with no target rows at all falls
+back to the calendar. Anything dated after the last target day (an order logged
+during the shutdown) folds onto that day, like the weekend fold — never dropped.
+`fetchTradingMonthEnd` / `foldAfterInto` in `lib/dataSources.js`, mirrored by
+`_trading_month_end` / `_fold_after` in `dashboards/build.py`; pinned in
+`lib/folding.test.mjs`. The consequence to know: **if a month's targets haven't
+been loaded in full, the chart ends where they stop** — the same as the
+original Ninja graph, which only plotted days that had a target row.
+
 ### Contract orders are excluded from the Orders leg (Aug 2026)
 
 A service contract used to be counted **twice**: once when the contract order was
