@@ -67,7 +67,7 @@ def meter_bounds(period: str, today: date) -> tuple[date, date]:
     Friday. x_daily_sales_targets has no weekend rows at all (verified:
     2026-08-08/09 simply don't exist), so a Saturday would otherwise divide by
     a zero target while Saturday's orders sat invisible. Rolling back is the
-    same fold the charts already apply — see build._fold_weekends_into_prior_business_day.
+    same fold the charts already apply — see build._fold_onto_axis.
 
     ``month`` — month-to-date, compared against the month-to-date target. Never
     against the full-month target: £4.8m against a £10.6m full-year target reads

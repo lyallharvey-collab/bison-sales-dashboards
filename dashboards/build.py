@@ -20,66 +20,50 @@ def _month_bounds(today: date) -> tuple[date, date]:
     return month_start, month_end
 
 
-def _fold_weekends_into_prior_business_day(
-    daily: pd.Series, floor: date | None = None
-) -> pd.Series:
-    """The chart's x-axis is business days only. Weekend activity has no day
-    of its own to land on, so fold it into the same week's Friday — backward,
-    not forward into next Monday, so it shows up immediately (as part of
-    Friday's running total) rather than sitting invisible until Monday
-    arrives, including when "today" is itself a Saturday/Sunday.
-
-    EXCEPT at the start of the month. A weekend on the 1st/2nd rolls back into
-    the PREVIOUS month, which isn't on this chart's axis, so the value used to
-    vanish silently. August 2026 is a live example: it opens on a Saturday and
-    the service-contract invoices are dated the 1st. There, roll FORWARD to the
-    first business day instead — losing the money is never the right answer.
-    """
-    if daily.empty:
-        return daily
-    floor_ts = pd.Timestamp(floor) if floor is not None else None
-    out: dict = {}
-    for ts, val in daily.items():
-        if ts.weekday() >= 5:  # Saturday=5, Sunday=6
-            rolled = pd.offsets.BDay().rollback(ts)
-            if floor_ts is not None and rolled < floor_ts:
-                rolled = pd.offsets.BDay().rollforward(ts)
-            ts = rolled
-        out[ts] = out.get(ts, 0.0) + val
-    return pd.Series(out).sort_index()
+def _axis_days(target_dates: list[str], month_start: date, month_end: date) -> list[date]:
+    """The chart's days: the month's dates in x_daily_sales_targets, exactly as
+    Odoo has them ("always trust Odoo") — no weekends, bank holidays or Christmas
+    shutdown. A month with no target rows falls back to Monday–Friday. Mirrors
+    lib/dataSources.js's axisDays."""
+    if not target_dates:
+        return [ts.date() for ts in pd.bdate_range(month_start, month_end)]
+    return sorted({date.fromisoformat(str(d)[:10]) for d in target_dates})
 
 
-def _fold_after(daily: pd.Series, last_day: date) -> pd.Series:
-    """Anything dated after the chart's last day folds onto that day rather than
-    vanishing. Mirrors lib/dataSources.js's foldAfterInto."""
-    if daily.empty:
-        return daily
-    last_ts = pd.Timestamp(last_day)
-    out: dict = {}
-    for ts, val in daily.items():
-        ts = min(ts, last_ts)
-        out[ts] = out.get(ts, 0.0) + val
-    return pd.Series(out).sort_index()
-
-
-def _trading_month_end(client: OdooClient, month_start: date, month_end: date) -> date:
-    """The last date with a target row this month, or the calendar month-end if
-    there is none. The trading year closes before Christmas (December 2026's
-    targets stop on 24 Dec), and a calendar axis drew Target and Breakeven flat
-    across the shutdown. Mirrors lib/dataSources.js's tradingMonthEnd."""
+def _target_days(client: OdooClient, month_start: date, month_end: date) -> list[str]:
     rows = client.search_read(
         "x_daily_sales_targets",
         [["x_studio_date", ">=", month_start.isoformat()], ["x_studio_date", "<=", month_end.isoformat()]],
-        fields=["x_studio_date"], limit=1, order="x_studio_date desc",
+        fields=["x_studio_date"], limit=100, order="x_studio_date asc",
     )
-    if not rows or not rows[0].get("x_studio_date"):
-        return month_end
-    return min(date.fromisoformat(str(rows[0]["x_studio_date"])[:10]), month_end)
+    return [r["x_studio_date"] for r in rows if r.get("x_studio_date")]
+
+
+def _fold_onto_axis(daily: pd.Series, axis: list[date]) -> pd.Series:
+    """Activity on a day that isn't on the chart folds BACKWARD onto the previous
+    chart day, or FORWARD onto the first one when there is no earlier chart day
+    in the month (money dated the 1st of a month opening on a weekend or holiday
+    must not escape into the previous month — the Aug 2026 data-loss bug).
+    Nothing is dropped. Mirrors lib/dataSources.js's foldOntoAxis."""
+    if daily.empty:
+        return daily
+    out: dict = {}
+    for ts, val in daily.items():
+        d = pd.Timestamp(ts).date()
+        key = axis[0]
+        for a in axis:
+            if a <= d:
+                key = a
+            else:
+                break
+        k = pd.Timestamp(key)
+        out[k] = out.get(k, 0.0) + val
+    return pd.Series(out).sort_index()
 
 
 def _daily_for_series(
     client: OdooClient, s: SeriesConfig, month_start: date, month_end: date, today: date, day_to: date,
-    last_day: date,
+    axis: list[date],
 ) -> pd.Series:
     if s.source == "read_group":
         if not (s.model and s.date_field and s.measure):
@@ -90,27 +74,26 @@ def _daily_for_series(
         daily = daily[daily.index <= pd.Timestamp(day_to)]
     else:
         raise ValueError(f"series '{s.key}': unknown source '{s.source}'")
-    # month_start lets the fold detect a weekend that would roll out of the month;
-    # anything after the trading month's last day lands on that day.
-    return _fold_after(_fold_weekends_into_prior_business_day(daily, month_start), last_day)
+    # Weekends, bank holidays and the shutdown aren't chart days; fold onto one.
+    return _fold_onto_axis(daily, axis)
 
 
 def build_dashboard(cfg: DashboardConfig, today: date | None = None) -> dict:
     client = get_client()
     today = today or date.today()
     month_start, month_end = _month_bounds(today)
-    # The axis stops where the month's targets stop (24 Dec in December).
-    last_day = _trading_month_end(client, month_start, month_end)
-    x_axis = [ts.date() for ts in pd.bdate_range(month_start, last_day)]
+    # The days are the targets table's days ("always trust Odoo").
+    x_axis = _axis_days(_target_days(client, month_start, month_end), month_start, month_end)
+    last_day = x_axis[-1]
 
     series_out = []
     latest = {}
     for s in cfg.series:
         day_to = last_day if s.extend_to_month_end else min(today, month_end)
-        daily = _daily_for_series(client, s, month_start, month_end, today, day_to, last_day)
+        daily = _daily_for_series(client, s, month_start, month_end, today, day_to, x_axis)
 
         if s.cumulative:
-            full_range = pd.bdate_range(month_start, min(day_to, last_day))
+            full_range = pd.DatetimeIndex([pd.Timestamp(d) for d in x_axis if d <= day_to])
             series_values = daily.reindex(full_range, fill_value=0.0).cumsum()
         else:
             series_values = daily
